@@ -1,7 +1,8 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { should_reload_templates } from './should_reload_templates.js';
 
-test('returns false when matcher is unavailable', t => {
+test('returns false when matcher is unavailable', () => {
 	const smart_templates = {
 		get_template_matcher: () => null,
 	};
@@ -9,10 +10,10 @@ test('returns false when matcher is unavailable', t => {
 		smart_sources: {get: () => null},
 		payload: {path: 'Templates/Example.md'},
 	});
-	t.false(result);
+	assert.equal(result, false);
 });
 
-test('returns true when smart_sources item matches', t => {
+test('returns true when smart_sources item matches', () => {
 	const smart_templates = {
 		get_template_matcher: () => (source_item) => source_item?.key?.endsWith('Template.md'),
 	};
@@ -23,10 +24,10 @@ test('returns true when smart_sources item matches', t => {
 		smart_sources,
 		payload: {path: 'Templates/ExampleTemplate.md'},
 	});
-	t.true(result);
+	assert.equal(result, true);
 });
 
-test('returns true when deleted path matches via fallback', t => {
+test('returns true when deleted path matches via fallback', () => {
 	const smart_templates = {
 		get_template_matcher: () => (source_item) => source_item?.key?.includes('/Templates/'),
 	};
@@ -37,10 +38,10 @@ test('returns true when deleted path matches via fallback', t => {
 		smart_sources,
 		payload: {path: 'Notes/Templates/Old.md'},
 	});
-	t.true(result);
+	assert.equal(result, true);
 });
 
-test('returns true when renamed old_path matches', t => {
+test('returns true when renamed old_path matches', () => {
 	const smart_templates = {
 		get_template_matcher: () => (source_item) => source_item?.key?.includes('Templates/'),
 	};
@@ -51,10 +52,10 @@ test('returns true when renamed old_path matches', t => {
 		smart_sources,
 		payload: {old_path: 'Templates/Legacy.md'},
 	});
-	t.true(result);
+	assert.equal(result, true);
 });
 
-test('returns false when no path data is provided', t => {
+test('returns false when no path data is provided', () => {
 	const smart_templates = {
 		get_template_matcher: () => () => false,
 	};
@@ -62,10 +63,10 @@ test('returns false when no path data is provided', t => {
 		smart_sources: {get: () => null},
 		payload: {},
 	});
-	t.false(result);
+	assert.equal(result, false);
 });
 
-test('returns false for partial folder-prefix matches that do not actually match template folders', t => {
+test('returns false for partial folder-prefix matches that do not actually match template folders', () => {
 	const smart_templates = {
 		get_template_matcher: () => (source_item) => {
 			const key = source_item?.key || '';
@@ -79,5 +80,5 @@ test('returns false for partial folder-prefix matches that do not actually match
 		smart_sources,
 		payload: {path: 'Templates-Archive/Legacy.md'},
 	});
-	t.false(result);
+	assert.equal(result, false);
 });

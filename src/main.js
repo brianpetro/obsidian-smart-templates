@@ -1,9 +1,5 @@
-import {
-  MarkdownView,
-  TFile,
-} from 'obsidian';
+import { MarkdownView } from 'obsidian';
 import { SmartEnv, SmartPlugin } from 'obsidian-smart-env';
-import { run_action_entry } from 'smart-environment/utils/action_entry.js';
 import { smart_env_config } from './default.config.js';
 import { SmartTemplatesSettingTab } from './views/settings_tab.js';
 import { ReleaseNotesView } from './views/release_notes_view.js';
@@ -21,10 +17,10 @@ export class SmartTemplatesPlugin extends SmartPlugin {
 
   onload() {
     this.SmartEnv.create(this, smart_env_config);
+    if (!this.is_registered) return;
     this.register_item_views({ skip_command_registration: true });
     this.addSettingTab(new this.SettingsTab(this.app, this, 'file-plus'));
-    this.register_ribbon_actions();
-    this.app.workspace.onLayoutReady(this.initialize.bind(this));
+    this.initialize_on_layout_ready();
   }
 
   onunload() {
@@ -38,10 +34,7 @@ export class SmartTemplatesPlugin extends SmartPlugin {
    */
   async initialize() {
     await this.SmartEnv.wait_for({ loaded: true });
-
-    this.register_command_actions();
-    this.register_file_menu();
-
+    if (!this.is_registered) return;
     await this.check_for_updates();
   }
 
@@ -159,7 +152,8 @@ export class SmartTemplatesPlugin extends SmartPlugin {
     const request_params = {
       ...params,
       context_items: this.get_default_context_items(params),
-      scope_source_key: params.scope_source_key ?? params.source_key ?? this.get_active_file()?.path ?? null,
+      scope_source_key: Object.prototype.hasOwnProperty.call(params, 'scope_source_key')
+        ? params.scope_source_key : params.source_key ?? this.get_active_file()?.path ?? null,
     };
     await this.env.smart_templates.prepare_templates(request_params);
     if (this.env.smart_templates.unloaded) return null;
@@ -169,39 +163,6 @@ export class SmartTemplatesPlugin extends SmartPlugin {
     const ctx = this.create_seed_context(request_params);
     const ModalClass = this.get_template_context_modal_class();
     return ModalClass.open(ctx, request_params);
-  }
-
-  /**
-   * Register a file-menu entry that opens the template modal seeded with the clicked file.
-   *
-   * @returns {void}
-   */
-  register_file_menu() {
-    this.registerEvent(this.app.workspace.on('file-menu', (menu, file) => {
-      if (!(file instanceof TFile)) return;
-      if (file.extension !== 'md' && file.extension !== 'txt') return;
-
-      menu.addItem((item) => {
-        item
-          .setTitle('Open template context')
-          .setIcon('file-plus')
-          .onClick(async () => {
-            try {
-              await run_action_entry(this.env, 'template_open_context', {
-                plugin: this,
-                source_key: file.path,
-                ignore_selection: true,
-              }, { event_source: 'smart_templates.file_menu' });
-            } catch (error) {
-              this.env.events.emit('templates:open_failed', {
-                level: 'error',
-                message: 'Unable to open template context.',
-                details: error.message,
-              });
-            }
-          });
-      });
-    }));
   }
 }
 

@@ -14,6 +14,7 @@ import { normalize_selected_template_keys } from '../../utils/selected_templates
  * @returns {Promise<string>}
  */
 export async function template_copy_with_context(params = {}) {
+  const ctx = params.ctx || this.env?.smart_contexts?.get?.(params.ctx_key);
   const context_key = params.ctx?.key || params.ctx_key;
   const selected_template_keys = normalize_selected_template_keys(
     params.selected_template_keys,
@@ -29,6 +30,7 @@ export async function template_copy_with_context(params = {}) {
   const prompt_text = await this.actions.template_build_prompt(build_params);
   const copied = await copy_to_clipboard(prompt_text);
   if (!copied) throw new Error('Template prompt could not be copied to the clipboard.');
+  if (ctx) ctx.record_usage();
 
   this.emit_event?.('template:copied', {
     context_key,

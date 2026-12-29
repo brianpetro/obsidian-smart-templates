@@ -1,4 +1,6 @@
 import { ContextModal } from 'obsidian-smart-env/src/modals/context_selector.js';
+import { get_template_name, get_template_origin, get_template_support } from '../utils/template_display.js';
+import { get_template_picker_purpose, get_template_picker_structure } from '../utils/template_picker.js';
 import {
   get_selected_template_items,
   normalize_selected_template_keys,
@@ -113,11 +115,18 @@ export class TemplateContextModal extends ContextModal {
     this.preview_unsubscribers = [];
     this.closed = false;
     this.copy_pending = false;
+    this.copy_status = 'idle';
+    this.request_revision = 0;
+    this.request_controls_refresh = null;
+    this.request_focus_action = null;
+    this.request_focus_key = null;
     this.workspace_el = null;
     this.request_pane_el = null;
     this.picker_open = false;
     this.picker_revision = 0;
     this.picker_el = null;
+    this.picker_inspection = null;
+    this.picker_inspection_id = 0;
     this.context_summary_refresh = null;
     this.request_feedback = '';
     this.request_shortcut_event = null;
@@ -301,8 +310,12 @@ export class TemplateContextModal extends ContextModal {
    */
   open(params = {}) {
     this.closed = false;
+    this.copy_status = 'idle';
     this.preview_unsubscribers.splice(0).forEach((unsubscribe) => unsubscribe());
-    const invalidate = () => this.invalidate_request_preview();
+    const invalidate = () => {
+      this.invalidate_request_preview();
+      this.invalidate_picker_inspection();
+    };
     const unsubscribe_context = this.smart_context.on_event?.('context:updated', () => {
       invalidate();
       this.context_summary_refresh?.();
@@ -330,7 +343,7 @@ export class TemplateContextModal extends ContextModal {
     if (!this.closed) this.sync_picker();
   }
 
-  /** Keep the request above its temporary, existing native fuzzy picker. */
+  /** Keep one request workspace; the native picker is mounted at its active input. */
   ensure_workspace_layout() {
     if (!this.modalEl) return;
     if (!this.workspace_el) {
@@ -347,7 +360,7 @@ export class TemplateContextModal extends ContextModal {
     }
   }
 
-  /** Move native picker elements, not their implementation, into a bounded area. */
+  /** Move native picker elements, not their implementation, beside the edited input. */
   ensure_picker_layout() {
     if (!this.modalEl?.querySelector || this.closed) return;
     if (!this.picker_el) {
@@ -373,6 +386,8 @@ export class TemplateContextModal extends ContextModal {
       this.picker_el.appendChild(toolbar);
       this.modalEl.appendChild(this.picker_el);
     }
+    const slot = this.request_panel_el?.querySelector(`[data-template-picker-slot="${this.is_template_suggest_mode ? 'template' : 'context'}"]`);
+    if (slot && this.picker_el.parentElement !== slot) slot.appendChild(this.picker_el);
     const input = this.inputEl?.closest?.('.prompt-input-container') || this.inputEl;
     for (const element of [input, this.modalEl.querySelector('.prompt-results'), this.modalEl.querySelector('.prompt-instructions')]) {
       if (element && element.parentElement !== this.picker_el) this.picker_el.appendChild(element);
@@ -387,7 +402,17 @@ export class TemplateContextModal extends ContextModal {
     const count = this.get_selected_template_keys().length;
     this.picker_summary_el.textContent = this.is_template_suggest_mode
       ? `${count} selected. Selection order is preserved.` : 'Only added items become Context.';
-    this.inputEl?.setAttribute?.('aria-label', this.is_template_suggest_mode ? 'Find templates' : 'Find context');
+    if (!this.picker_open || !this.is_template_suggest_mode) this.close_picker_inspection(false);
+    const input_label = this.is_template_suggest_mode ? 'Find templates' : 'Find context';
+    this.inputEl?.setAttribute?.('aria-label', input_label);
+    this.inputEl?.setAttribute?.('placeholder', input_label);
+    this.inputEl?.setAttribute?.('aria-description', this.is_template_suggest_mode
+      ? 'Search name, purpose or source. View structure before selecting. Enter selects the highlighted template.'
+      : 'Search context to add to the request.');
+    for (const action of ['select-template', 'open-context']) {
+      const active = action === 'select-template' ? this.is_template_suggest_mode : !this.is_template_suggest_mode;
+      this.request_panel_el?.querySelector(`[data-template-action="${action}"]`)?.setAttribute('aria-expanded', String(this.picker_open && active));
+    }
   }
 
   /** Closing selection never clears Context, instructions, selected keys or query. */
@@ -398,6 +423,159 @@ export class TemplateContextModal extends ContextModal {
     this.request_panel_el?.querySelector('.st-template-request-panel__textarea')?.focus();
   }
 
+  /** Search authored purpose and full provenance without changing discovery. */
+  getItemText(suggestion) {
+    if (!this.is_template_suggest_mode || !suggestion?.item?.data) return super.getItemText(suggestion);
+    const purpose = get_template_picker_purpose(suggestion.item);
+    return [suggestion.display, purpose.provided ? purpose.text : '', suggestion.item.data.source_key || ''].filter(Boolean).join(' ');
+  }
+
+  /** Keep the native fuzzy chooser and selection dispatch; enrich only its rows. */
+  renderSuggestion(suggestion, element) {
+    const record = suggestion?.item;
+    const item = record?.item;
+    if (!this.is_template_suggest_mode || !item?.data) return super.renderSuggestion(suggestion, element);
+    const doc = element.ownerDocument;
+    const append = (tag, class_name, text, parent = element) => {
+      const child = doc.createElement(tag);
+      child.className = class_name;
+      child.textContent = text;
+      parent.appendChild(child);
+      return child;
+    };
+    element.classList.add('st-template-choice');
+    element.dataset.templateKey = item.key;
+    const heading = append('div', 'st-template-choice__heading', '');
+    append('strong', 'st-template-choice__name', record.display, heading);
+    const position = this.get_selected_template_keys().indexOf(item.key);
+    if (position >= 0) append('span', 'st-template-choice__selected', `Selected ${position + 1}`, heading);
+    const inspect = append('button', 'st-template-choice__inspect', 'View structure', heading);
+    inspect.type = 'button';
+    inspect.dataset.templatePicker = 'inspect';
+    inspect.dataset.templateKey = item.key;
+    inspect.setAttribute('aria-label', `View structure: ${record.display}`);
+    inspect.setAttribute('aria-expanded', String(this.picker_inspection?.key === item.key));
+    inspect.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.picker_inspection?.key === item.key) this.close_picker_inspection();
+      else void this.inspect_picker_template(item, inspect);
+    });
+    inspect.addEventListener('keydown', (event) => event.stopPropagation());
+    const purpose = get_template_picker_purpose(item);
+    const purpose_text = purpose.provided ? `${purpose.label}: ${purpose.text}` : purpose.text;
+    const purpose_el = append('div', 'st-template-choice__purpose', purpose_text.length > 220 ? `${purpose_text.slice(0, 217)}...` : purpose_text);
+    purpose_el.title = purpose_text;
+    const source = append('small', 'st-template-choice__source', `${get_template_origin(item)} | ${item.data.source_key || item.key}`);
+    source.title = record.display_right || ''; // Retain discovery provenance alongside the full path.
+    return element;
+  }
+
+  /** Inspect just this candidate, never mutate selection or assemble a request. */
+  async inspect_picker_template(item, trigger = null) {
+    if (this.closed || !this.picker_open || !this.is_template_suggest_mode) return;
+    this.close_picker_inspection(false);
+    const request_id = ++this.picker_inspection_id;
+    const doc = this.picker_el.ownerDocument;
+    const container = doc.createElement('section');
+    container.className = 'st-template-picker-preview';
+    container.dataset.templatePicker = 'preview';
+    container.dataset.templateKey = item.key;
+    container.dataset.state = 'loading';
+    container.setAttribute('aria-label', `Structure preview: ${get_template_name(item)}`);
+    container.tabIndex = -1;
+    const append = (tag, class_name, text) => {
+      const element = doc.createElement(tag);
+      element.className = class_name;
+      element.textContent = text;
+      container.appendChild(element);
+      return element;
+    };
+    const heading = append('div', 'st-template-picker-preview__heading', '');
+    const title = doc.createElement('strong');
+    title.textContent = `Structure preview: ${get_template_name(item)}`;
+    const close = doc.createElement('button');
+    close.type = 'button'; close.textContent = 'Close preview';
+    close.dataset.templatePicker = 'close-inspection';
+    close.addEventListener('click', () => this.close_picker_inspection());
+    heading.append(title, close);
+    const purpose = get_template_picker_purpose(item);
+    append('p', 'st-template-picker-preview__purpose', purpose.provided ? `${purpose.label}: ${purpose.text}` : 'No authored purpose. Check the structure below for fit.');
+    append('p', 'st-template-picker-preview__source', `${get_template_origin(item)} | ${item.data.source_key || item.key}`);
+    if (item.data.provenance?.origin === 'derived_headings') {
+      append('p', 'st-template-picker-preview__provenance', `${get_template_support(item)}. Recurrence is not a quality or confidence score.`);
+      const sources = item.data.provenance.source_keys;
+      if (Array.isArray(sources) && sources.length) append('p', 'st-template-picker-preview__source', `Supporting sources: ${sources.join(', ')}`);
+    }
+    const content = append('pre', 'st-template-picker-preview__content', '');
+    content.tabIndex = 0;
+    content.setAttribute('aria-label', 'Template structure, read only');
+    const status = append('p', 'st-template-picker-preview__status', 'Reading structure...');
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    const retry = append('button', 'st-template-picker-preview__retry', 'Reload structure');
+    retry.type = 'button'; retry.dataset.templatePicker = 'reload-inspection'; retry.hidden = true;
+    retry.addEventListener('click', () => { void this.inspect_picker_template(item, trigger); });
+    container.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+    });
+    // This belongs to the existing picker, outside the clickable fuzzy rows.
+    this.picker_el.dataset.inspecting = 'true';
+    this.picker_el.insertBefore(container, this.picker_el.querySelector('.prompt-instructions'));
+    this.picker_inspection = { key: item.key, item, trigger, container, status, content, retry };
+    for (const control of this.picker_el.querySelectorAll('[data-template-picker="inspect"]')) {
+      control.setAttribute('aria-expanded', String(control.dataset.templateKey === item.key));
+    }
+    container.focus({ preventScroll: true });
+    container.scrollIntoView({ block: 'nearest' });
+    try {
+      // Strict reads make unreadable/deleted sources distinct from empty ones.
+      if (item.source?.deleted) throw new Error(`Template source is deleted: ${item.data.source_key}`);
+      // Keep leading indentation intact: cleaning/trim would promote a code
+      // example at the start of the file into a misleading outline heading.
+      const markdown = await item.read({ throw_on_error: true });
+      if (this.closed || request_id !== this.picker_inspection_id) return;
+      if (this.env.smart_templates.get(item.key) !== item) throw new Error('Template changed or is no longer available. Find it again in the picker.');
+      const structure = get_template_picker_structure(markdown);
+      content.textContent = structure.text;
+      status.textContent = structure.status;
+      container.dataset.state = structure.kind;
+      retry.hidden = !['empty', 'unavailable'].includes(structure.kind);
+      if (doc.activeElement === container) container.scrollIntoView({ block: 'nearest' });
+    } catch (error) {
+      if (this.closed || request_id !== this.picker_inspection_id) return;
+      content.textContent = '';
+      status.textContent = `Unable to read structure: ${error.message}. Restore the source and retry.`;
+      container.dataset.state = 'error';
+      retry.hidden = false;
+    }
+  }
+
+  /** Do not publish an old read after a source/index change, close or new choice. */
+  invalidate_picker_inspection() {
+    const inspection = this.picker_inspection;
+    if (!inspection) return;
+    this.picker_inspection_id += 1;
+    inspection.container.dataset.state = 'stale';
+    inspection.status.textContent = 'Templates or sources changed. Reload structure before relying on this preview.';
+    inspection.retry.hidden = false;
+  }
+
+  close_picker_inspection(restore_focus = true) {
+    this.picker_inspection_id = (this.picker_inspection_id || 0) + 1;
+    const inspection = this.picker_inspection;
+    this.picker_inspection = null;
+    if (!inspection) return;
+    inspection.container.remove();
+    if (this.picker_el) delete this.picker_el.dataset.inspecting;
+    const controls = this.picker_el?.querySelectorAll('[data-template-picker="inspect"]') || [];
+    for (const control of controls) control.setAttribute('aria-expanded', 'false');
+    if (restore_focus && !this.closed) {
+      const trigger = [...controls].find((control) => control.dataset.templateKey === inspection.key);
+      (trigger || this.inputEl)?.focus({ preventScroll: true });
+    }
+  }
+
   get_suggestions() {
     if (!this.picker_open) return [];
     // A prepared empty list is final, not a reason to rerun the active mode.
@@ -406,7 +584,8 @@ export class TemplateContextModal extends ContextModal {
   }
 
   selectActiveSuggestion(event) {
-    const request_target = this.request_panel_el?.contains?.(event?.target);
+    this.handle_picker_control_event(event);
+    const request_target = this.request_panel_el?.contains?.(event?.target) && !this.picker_el?.contains?.(event?.target);
     const picker_target = !event?.target || !this.picker_el || this.picker_el.contains(event.target);
     if (this.closed || !this.picker_open || !picker_target || event?.target?.closest?.('[data-template-picker]')) {
       // Native Scope callbacks may run before DOM bubbling and set these flags
@@ -431,7 +610,30 @@ export class TemplateContextModal extends ContextModal {
 
   onChooseSuggestion(...args) {
     if (this.closed || !this.picker_open) return;
+    if (this.handle_picker_control_event(args[1])) {
+      // The native chooser schedules close after onChooseSuggestion. Retain the
+      // existing SmartFuzzy close veto without treating inspection as selection.
+      this.prevent_close = true;
+      return;
+    }
     return super.onChooseSuggestion(...args);
+  }
+
+  /** Native key scopes run before button defaults; dispatch Enter exactly once. */
+  handle_picker_control_event(event) {
+    const control = event?.target?.closest?.('[data-template-picker]');
+    if (!control) return false;
+    this.use_mod_select = false;
+    this.use_shift_select = false;
+    this.use_arrow_left = false;
+    this.use_arrow_right = false;
+    if (event.key === 'Enter' && !event.repeat && !event.ctrlKey && !event.metaKey
+      && !event.altKey && !event.shiftKey && this.picker_control_event !== event) {
+      this.picker_control_event = event;
+      event.preventDefault();
+      control.click();
+    }
+    return true;
   }
 
   /** Guard async picker publication locally; no shared fuzzy-modal changes. */
@@ -473,7 +675,9 @@ export class TemplateContextModal extends ContextModal {
     this.closed = true;
     this.picker_open = false;
     this.request_shortcut_event = null;
+    this.picker_control_event = null;
     this.picker_revision += 1;
+    this.close_picker_inspection(false);
     this.picker_el?.remove();
     this.picker_el = null;
     this.context_summary_refresh = null;
@@ -771,7 +975,8 @@ export class TemplateContextModal extends ContextModal {
   async run_copy_prompt_action() {
     if (this.closed || this.copy_pending) return;
     const params = this.get_request_action_params();
-    const template_item = this.get_selected_template();
+    const request_revision = this.request_revision;
+    const template_item = get_selected_template_items(this.env, { ...params, strict: true })[0];
     if (!template_item) {
       this.env?.events?.emit?.('templates:selection_required', {
         level: 'warning',
@@ -781,9 +986,16 @@ export class TemplateContextModal extends ContextModal {
       return;
     }
     this.copy_pending = true;
+    this.copy_status = 'idle';
+    this.request_controls_refresh?.();
     try {
-      return await template_item.actions.template_copy_with_context(params);
-    } finally { this.copy_pending = false; }
+      const result = await template_item.actions.template_copy_with_context(params);
+      if (!this.closed) this.copy_status = request_revision === this.request_revision ? 'copied' : 'changed';
+      return result;
+    } finally {
+      this.copy_pending = false;
+      if (!this.closed) this.request_controls_refresh?.();
+    }
   }
 
   /** A captured semantic request, shared by preview and copy but never cached output. */
@@ -796,6 +1008,12 @@ export class TemplateContextModal extends ContextModal {
   }
 
   invalidate_request_preview() {
+    this.request_revision = (this.request_revision || 0) + 1;
+    this.request_feedback = '';
+    const feedback = this.request_panel_el?.querySelector('.st-template-request-panel__feedback');
+    if (feedback) feedback.textContent = '';
+    this.copy_status = 'idle';
+    this.request_controls_refresh?.();
     this.preview_request_id += 1;
     this.preview_status = this.preview_text === null ? 'empty' : 'stale';
     this.preview_refresh?.();
@@ -810,7 +1028,7 @@ export class TemplateContextModal extends ContextModal {
     this.preview_error = '';
     this.preview_refresh?.();
     try {
-      const item = this.get_selected_template();
+      const item = get_selected_template_items(this.env, { ...params, strict: true })[0];
       if (!item) throw new Error('Select at least one template.');
       const text = await item.actions.template_build_prompt(params);
       if (this.closed || request_id !== this.preview_request_id) return;
@@ -834,6 +1052,8 @@ export class TemplateContextModal extends ContextModal {
    */
   handle_primary_action_error(error) {
     if (this.closed) return;
+    this.copy_status = 'idle';
+    this.request_controls_refresh?.();
     this.request_feedback = error?.message || String(error);
     const feedback = this.request_panel_el?.querySelector('.st-template-request-panel__feedback');
     if (feedback) feedback.textContent = this.request_feedback;
@@ -914,18 +1134,30 @@ export class TemplateContextModal extends ContextModal {
     // panel. Mount current state, not the earlier HTML snapshot, and retain focus.
     const previous_input = this.request_panel_el?.querySelector('.st-template-request-panel__textarea');
     const next_input = next_request_panel_el.querySelector('.st-template-request-panel__textarea');
-    const retain_focus = previous_input && this.modalEl.ownerDocument?.activeElement === previous_input;
+    const active_element = this.modalEl.ownerDocument?.activeElement;
+    const retain_focus = previous_input && active_element === previous_input;
+    const retain_picker_focus = this.picker_el?.contains(active_element);
     if (next_input) next_input.value = this.request_state.user_message;
     this.mounted_request_panel_controller?.abort();
     this.mounted_request_panel_controller = controller;
     this.request_panel_el = next_request_panel_el;
     this.ensure_workspace_layout();
     this.request_pane_el?.replaceChildren?.(next_request_panel_el);
+    this.ensure_picker_layout();
+    this.sync_picker();
     this.context_summary_refresh?.();
     if (retain_focus && next_input) {
       next_input.focus();
       next_input.setSelectionRange(previous_input.selectionStart, previous_input.selectionEnd);
+    } else if (retain_picker_focus && active_element?.isConnected) {
+      active_element.focus({ preventScroll: true });
+    } else if (this.request_focus_action) {
+      const controls = next_request_panel_el.querySelectorAll(`[data-template-action="${this.request_focus_action}"]`);
+      const target = [...controls].find((control) => !this.request_focus_key || control.dataset.templateKey === this.request_focus_key);
+      target?.focus({ preventScroll: true });
     }
+    this.request_focus_action = null;
+    this.request_focus_key = null;
   }
 }
 

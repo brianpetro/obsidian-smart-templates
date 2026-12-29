@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { build_html, wire_base_controls, get_effective_settings, get_source_summary } from './settings_tab.js';
 import { create_base_env, deferred } from '../../test_support/bases.js';
 import { element } from '../../test_support/template_dom.js';
@@ -35,77 +36,77 @@ test('P3 settings: invalid drafts do not publish or read; valid Save prepares wi
   const fixture = controls(t);
   await fixture.input('template_base', '../invalid.base');
   await fixture.click('apply');
-  t.is(fixture.templates.settings.template_base, 'Templates/Catalog.base');
-  t.regex(fixture.error.textContent, /exact/);
-  t.is(fixture.reads.length, 0);
+  assert.equal(fixture.templates.settings.template_base, 'Templates/Catalog.base');
+  assert.match(fixture.error.textContent, /exact/);
+  assert.equal(fixture.reads.length, 0);
   await fixture.input('template_base', 'Templates/Catalog.base');
   await fixture.input('template_base_view', 'Templates');
   await fixture.click('apply');
-  t.is(fixture.reads.length, 1);
-  t.is(fixture.reads[0].params.this_file, 'A.md');
-  t.is(fixture.error.textContent, '');
-  t.true(fixture.buttons.apply.hidden);
+  assert.equal(fixture.reads.length, 1);
+  assert.equal(fixture.reads[0].params.this_file, 'A.md');
+  assert.equal(fixture.error.textContent, '');
+  assert.equal(fixture.buttons.apply.hidden, true);
 });
 
 test('P3 settings: authored configuration is escaped and disposed controls cannot execute', async (t) => {
   const fixture = controls(t);
   const html = build_html({ env: { smart_templates: { settings: { template_base: '"><script>bad</script>' } } } });
-  t.false(html.includes('<script>')); t.true(html.includes('&lt;script&gt;'));
+  assert.equal(html.includes('<script>'), false); assert.equal(html.includes('&lt;script&gt;'), true);
   fixture.controller.abort(); await fixture.click('refresh');
-  t.is(fixture.reads.length, 0);
+  assert.equal(fixture.reads.length, 0);
 });
 
 test('P4 settings: clearing Base configuration never invokes corpus inference or deletes stored folder rules', async (t) => {
   const fixture = controls(t);
   fixture.templates.settings.template_folder = 'Existing';
-  fixture.templates.discovery_adapters.derived_headings.prepare = () => t.fail('Save ran inference');
+  fixture.templates.discovery_adapters.derived_headings.prepare = () => assert.fail('Save ran inference');
   await fixture.input('template_base', '');
   await fixture.input('template_base_view', '');
   await fixture.input('template_base_scopes', '');
   await fixture.click('apply');
-  t.is(fixture.templates.active_discovery_adapter.key, 'legacy');
-  t.is(fixture.templates.discovery_adapters.derived_headings.get_snapshot().revision, 0);
-  t.is(fixture.templates.settings.template_folder, 'Existing');
-  t.true(fixture.buttons.open.hidden); t.false(fixture.buttons.create.hidden);
+  assert.equal(fixture.templates.active_discovery_adapter.key, 'legacy');
+  assert.equal(fixture.templates.discovery_adapters.derived_headings.get_snapshot().revision, 0);
+  assert.equal(fixture.templates.settings.template_folder, 'Existing');
+  assert.equal(fixture.buttons.open.hidden, true); assert.equal(fixture.buttons.create.hidden, false);
 });
 
 test('UX-S1: effective settings hide inactive folder/name rules, but keep member-heading selection', (t) => {
   const { templates } = controls(t);
   const config = templates.settings_config;
-  t.deepEqual(Object.keys(get_effective_settings(templates)), ['template_headings']);
-  t.is(get_effective_settings(templates).template_headings.name, 'Sections within Base results');
-  t.is(templates.settings_config.template_headings.name, config.template_headings.name);
+  assert.deepEqual(Object.keys(get_effective_settings(templates)), ['template_headings']);
+  assert.equal(get_effective_settings(templates).template_headings.name, 'Sections within Base results');
+  assert.equal(templates.settings_config.template_headings.name, config.template_headings.name);
   templates.set_base_settings({ template_base: '', template_base_scopes: '' });
-  t.deepEqual(Object.keys(get_effective_settings(templates)), ['template_folder', 'template_name', 'template_headings']);
+  assert.deepEqual(Object.keys(get_effective_settings(templates)), ['template_folder', 'template_name', 'template_headings']);
   templates.set_base_settings({ template_base_scopes: 'Projects | Scoped.base' });
-  t.deepEqual(Object.keys(get_effective_settings(templates)), ['template_headings']);
+  assert.deepEqual(Object.keys(get_effective_settings(templates)), ['template_headings']);
 });
 
 test('UX-S2: source summary resolves saved longest-folder mapping and native folder fallback without reads', (t) => {
   const { templates, env, reads } = controls(t);
   templates.set_base_settings({ template_base_scopes: 'Projects | Scoped.base | Project view' });
-  t.regex(get_source_summary(templates, { scope_source_key: 'Projects/A.md' }), /Scoped.base \/ Project view/);
-  t.regex(get_source_summary(templates, { scope_source_key: 'Projects-Archive/A.md' }), /Templates\/Catalog.base/);
+  assert.match(get_source_summary(templates, { scope_source_key: 'Projects/A.md' }), /Scoped.base \/ Project view/);
+  assert.match(get_source_summary(templates, { scope_source_key: 'Projects-Archive/A.md' }), /Templates\/Catalog.base/);
   templates.set_base_settings({ template_base: '' });
-  t.regex(get_source_summary(templates, { scope_source_key: 'Elsewhere.md' }), /none applies/);
+  assert.match(get_source_summary(templates, { scope_source_key: 'Elsewhere.md' }), /none applies/);
   templates.set_base_settings({ template_base_scopes: '' });
   env.plugin = { app: { internalPlugins: { plugins: { templates: { instance: { options: { folder: 'Native templates' } } } } } } };
-  t.regex(get_source_summary(templates), /Native templates/);
-  t.is(reads.length, 0);
+  assert.match(get_source_summary(templates), /Native templates/);
+  assert.equal(reads.length, 0);
 });
 
 test('UX-S3: dirty draft disables maintenance and effective-rule controls; Discard restores without effects', async (t) => {
   const fixture = controls(t);
-  t.true(fixture.buttons.apply.hidden); t.false(fixture.buttons.open.hidden); t.true(fixture.buttons.create.hidden);
+  assert.equal(fixture.buttons.apply.hidden, true); assert.equal(fixture.buttons.open.hidden, false); assert.equal(fixture.buttons.create.hidden, true);
   await fixture.input('template_base', 'Other.base');
-  t.false(fixture.buttons.apply.hidden); t.true(fixture.buttons.refresh.disabled);
-  t.true(fixture.buttons.open.disabled); t.true(fixture.rules.disabled);
+  assert.equal(fixture.buttons.apply.hidden, false); assert.equal(fixture.buttons.refresh.disabled, true);
+  assert.equal(fixture.buttons.open.disabled, true); assert.equal(fixture.rules.disabled, true);
   await fixture.click('refresh'); await fixture.click('open');
-  t.is(fixture.reads.length, 0); t.is(fixture.templates.settings.template_base, 'Templates/Catalog.base');
+  assert.equal(fixture.reads.length, 0); assert.equal(fixture.templates.settings.template_base, 'Templates/Catalog.base');
   await fixture.click('discard');
-  t.is(fixture.fields.template_base.value, 'Templates/Catalog.base');
-  t.true(fixture.buttons.apply.hidden); t.false(fixture.rules.disabled);
-  t.is(fixture.reads.length, 0);
+  assert.equal(fixture.fields.template_base.value, 'Templates/Catalog.base');
+  assert.equal(fixture.buttons.apply.hidden, true); assert.equal(fixture.rules.disabled, false);
+  assert.equal(fixture.reads.length, 0);
 });
 
 test('UX-S4: pending maintenance disables fields and duplicate invocations until completion', async (t) => {
@@ -114,19 +115,19 @@ test('UX-S4: pending maintenance disables fields and duplicate invocations until
   fixture.env.config.actions.smart_templates_update_index = { action() { calls += 1; return pending.promise; } };
   fixture.templates.refresh_actions();
   const operation = fixture.click('refresh');
-  t.true(fixture.fields.template_base.disabled);
-  await fixture.click('refresh'); t.is(calls, 1);
+  assert.equal(fixture.fields.template_base.disabled, true);
+  await fixture.click('refresh'); assert.equal(calls, 1);
   pending.resolve(); await operation;
-  t.false(fixture.fields.template_base.disabled); t.false(fixture.buttons.refresh.disabled);
+  assert.equal(fixture.fields.template_base.disabled, false); assert.equal(fixture.buttons.refresh.disabled, false);
 });
 
 test('TASK-11: configuration leads, scans do not become settings, and heading labels reflect different policies', (t) => {
   const { templates } = controls(t);
   const html = build_html({ env: { smart_templates: templates } });
-  t.true(html.indexOf('st-template-settings__rules') < html.indexOf('Advanced discovery'));
-  t.notRegex(html, /suggestions available|Find recurring structures|Update index/);
-  t.is(get_effective_settings(templates).template_headings.name, 'Sections within Base results');
+  assert.equal(html.indexOf('st-template-settings__rules') < html.indexOf('Advanced discovery'), true);
+  assert.doesNotMatch(html, /suggestions available|Find recurring structures|Update index/);
+  assert.equal(get_effective_settings(templates).template_headings.name, 'Sections within Base results');
   templates.set_base_settings({ template_base: '', template_base_view: '', template_base_scopes: '' });
-  t.is(get_effective_settings(templates).template_headings.name, 'Matching headings');
-  t.is(templates.settings_config.template_headings.name, 'Template headings');
+  assert.equal(get_effective_settings(templates).template_headings.name, 'Matching headings');
+  assert.equal(templates.settings_config.template_headings.name, 'Template headings');
 });

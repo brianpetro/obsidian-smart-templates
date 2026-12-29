@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { TemplateContextModal } from './template_context_modal.js';
 import { create_env } from '../test_support/templates.js';
 import { build_html } from '../components/template/request_panel.js';
@@ -21,50 +22,50 @@ function create_modal(t, params = {}) {
 test('P1-04: automatic defaults switch with selection; an explicit clear stays empty', (t) => {
   const { modal } = create_modal(t);
   modal.set_selected_template_keys(['A']);
-  t.is(modal.get_resolved_user_message(), 'Instructions A');
-  t.false(modal.user_message_touched);
+  assert.equal(modal.get_resolved_user_message(), 'Instructions A');
+  assert.equal(modal.user_message_touched, false);
   modal.set_selected_template_keys(['B']);
-  t.is(modal.get_resolved_user_message(), 'Instructions B');
+  assert.equal(modal.get_resolved_user_message(), 'Instructions B');
   modal.set_user_message('');
   modal.set_selected_template_keys(['A']);
-  t.true(modal.user_message_touched);
-  t.is(modal.get_resolved_user_message(), '');
-  t.false(build_html(modal).includes('Instructions A'));
+  assert.equal(modal.user_message_touched, true);
+  assert.equal(modal.get_resolved_user_message(), '');
+  assert.equal(build_html(modal).includes('Instructions A'), false);
 });
 
 test('P1-04: constructor/open synchronization does not mistake internally seeded state for an edit', (t) => {
   const { modal } = create_modal(t);
   modal.sync_request_state_from_params({});
   modal.set_selected_template_keys(['A']);
-  t.false(modal.user_message_touched);
-  t.is(modal.request_state.user_message, 'Instructions A');
+  assert.equal(modal.user_message_touched, false);
+  assert.equal(modal.request_state.user_message, 'Instructions A');
   const explicit = create_modal(t, { user_message: '', selected_template_keys: ['A'] }).modal;
-  t.true(explicit.user_message_touched);
-  t.is(explicit.get_resolved_user_message(), '');
+  assert.equal(explicit.user_message_touched, true);
+  assert.equal(explicit.get_resolved_user_message(), '');
 });
 
 test('P2-17: template selection bypasses evidence membership; context suggestions retain filtering', (t) => {
   const { modal } = create_modal(t);
   const rows = [{ key: 'A' }, { key: 'B' }];
   modal.is_template_suggest_mode = true;
-  t.is(modal.filter_suggestions(rows), rows);
+  assert.equal(modal.filter_suggestions(rows), rows);
   modal.is_template_suggest_mode = false;
-  t.deepEqual(modal.filter_suggestions(rows), [{ key: 'B' }]);
+  assert.deepEqual(modal.filter_suggestions(rows), [{ key: 'B' }]);
 });
 
 test('P2: placed actions need no naming prefix; explicit empty allowlist remains empty', (t) => {
   const { modal } = create_modal(t);
-  t.deepEqual(modal.build_context_suggest_action_keys(), ['different_naming']);
-  t.deepEqual(modal.build_context_suggest_action_keys({ default_suggest_action_keys: [] }), []);
+  assert.deepEqual(modal.build_context_suggest_action_keys(), ['different_naming']);
+  assert.deepEqual(modal.build_context_suggest_action_keys({ default_suggest_action_keys: [] }), []);
   const empty = create_modal(t, { default_suggest_action_keys: [] }).modal;
-  t.deepEqual(empty.default_suggest_action_keys, []);
+  assert.deepEqual(empty.default_suggest_action_keys, []);
 });
 
 test('P1/P2: an empty Context-mode allowlist stays empty after template-mode navigation', (t) => {
   const { modal } = create_modal(t, { default_suggest_action_keys: [] });
   // Template mode clears the active fuzzy override, not the saved Context policy.
   modal.params.default_suggest_action_keys = null;
-  t.deepEqual(modal.default_suggest_action_keys, []);
+  assert.deepEqual(modal.default_suggest_action_keys, []);
 });
 
 test('P1-04: real modal open path does not reinterpret internally seeded params as user input', (t) => {
@@ -72,23 +73,23 @@ test('P1-04: real modal open path does not reinterpret internally seeded params 
   modal.modalEl = { addEventListener() {} };
   modal.render = async () => {};
   modal.open({});
-  t.false(modal.user_message_touched);
+  assert.equal(modal.user_message_touched, false);
   modal.set_selected_template_keys(['A']);
-  t.is(modal.get_resolved_user_message(), 'Instructions A');
+  assert.equal(modal.get_resolved_user_message(), 'Instructions A');
 });
 
 test('TASK-04: a preselected request opens in composer mode, while first selection remains context-first', (t) => {
   const { modal } = create_modal(t, { selected_template_keys: ['A'], user_message: '' });
   modal.smart_context.has_context_items = true;
   modal.prime_initial_suggestions({});
-  t.false(modal.picker_open); t.false(modal.is_template_suggest_mode);
-  t.deepEqual(modal.get_suggestions(), []);
+  assert.equal(modal.picker_open, false); assert.equal(modal.is_template_suggest_mode, false);
+  assert.deepEqual(modal.get_suggestions(), []);
   const fresh = create_modal(t).modal;
   fresh.smart_context.has_context_items = true;
   fresh.smart_context.actions = { context_suggest_templates: () => [{ key: 'A' }] };
   fresh.prime_initial_suggestions({});
-  t.true(fresh.picker_open); t.true(fresh.is_template_suggest_mode);
-  t.deepEqual(fresh.suggestions, [{ key: 'A' }]);
+  assert.equal(fresh.picker_open, true); assert.equal(fresh.is_template_suggest_mode, true);
+  assert.deepEqual(fresh.suggestions, [{ key: 'A' }]);
 });
 
 test('TASK-05: Done and reopening selection preserve ordered toggles, exact Context and explicit blank instructions', async (t) => {
@@ -97,14 +98,14 @@ test('TASK-05: Done and reopening selection preserve ordered toggles, exact Cont
   ctx.actions = { context_suggest_templates: () => [{ key: 'A' }, { key: 'B' }] };
   modal.open_template_suggest();
   modal.toggle_selected_template_key('B'); modal.toggle_selected_template_key('A');
-  t.true(modal.picker_open); t.deepEqual(modal.get_selected_template_keys(), ['B', 'A']);
+  assert.equal(modal.picker_open, true); assert.deepEqual(modal.get_selected_template_keys(), ['B', 'A']);
   modal.finish_picker();
-  t.false(modal.picker_open); t.deepEqual(modal.get_selected_template_keys(), ['B', 'A']);
+  assert.equal(modal.picker_open, false); assert.deepEqual(modal.get_selected_template_keys(), ['B', 'A']);
   modal.open_template_suggest();
   modal.toggle_selected_template_key('B'); modal.toggle_selected_template_key('B');
-  t.deepEqual(modal.get_selected_template_keys(), ['A', 'B']);
-  t.is(modal.smart_context, ctx); t.is(modal.get_resolved_user_message(), '');
-  t.is(modal.params.scope_source_key, 'Frozen.md');
+  assert.deepEqual(modal.get_selected_template_keys(), ['A', 'B']);
+  assert.equal(modal.smart_context, ctx); assert.equal(modal.get_resolved_user_message(), '');
+  assert.equal(modal.params.scope_source_key, 'Frozen.md');
   modal.finish_picker();
 });
 
@@ -114,12 +115,12 @@ test('TASK-06: late picker responses after Done or a mode switch cannot replace 
   modal.picker_open = true;
   const pending = modal.update_suggestions(() => new Promise((resolve) => { release = resolve; }));
   modal.finish_picker(); release([{ key: 'late' }]); await pending;
-  t.notDeepEqual(modal.suggestions, [{ key: 'late' }]);
+  assert.notDeepEqual(modal.suggestions, [{ key: 'late' }]);
   modal.picker_open = true;
   const old = modal.update_suggestions(() => new Promise((resolve) => { release = resolve; }));
   await modal.update_suggestions([{ key: 'current' }]);
   release([{ key: 'old' }]); await old;
-  t.deepEqual(modal.suggestions, [{ key: 'current' }]);
+  assert.deepEqual(modal.suggestions, [{ key: 'current' }]);
 });
 
 test('TASK-07: late row handlers cannot redraw a closed picker; hidden picker shortcuts do not select', async (t) => {
@@ -129,12 +130,12 @@ test('TASK-07: late row handlers cannot redraw a closed picker; hidden picker sh
   modal.updateSuggestions = () => { draws += 1; };
   const operation = modal.handle_choose_action({ key: 'A', select_action: () => new Promise((resolve) => { release = resolve; }) }, 'select_action');
   modal.finish_picker(); release([{ key: 'late' }]); await operation;
-  t.is(draws, 0);
+  assert.equal(draws, 0);
   modal.use_mod_select = true; modal.use_shift_select = true;
-  t.notThrows(() => modal.selectActiveSuggestion({ target: {} }));
-  t.false(modal.use_mod_select); t.false(modal.use_shift_select);
-  t.notThrows(() => modal.onChooseSuggestion({ item: { key: 'A' } }));
-  t.deepEqual(modal.get_selected_template_keys(), []);
+  assert.doesNotThrow(() => modal.selectActiveSuggestion({ target: {} }));
+  assert.equal(modal.use_mod_select, false); assert.equal(modal.use_shift_select, false);
+  assert.doesNotThrow(() => modal.onChooseSuggestion({ item: { key: 'A' } }));
+  assert.deepEqual(modal.get_selected_template_keys(), []);
 });
 
 test('TASK-08: rendered error is local, truthful and ignored after modal disposal', (t) => {
@@ -142,19 +143,19 @@ test('TASK-08: rendered error is local, truthful and ignored after modal disposa
   const feedback = { textContent: '' };
   modal.request_panel_el = { querySelector: () => feedback };
   modal.handle_primary_action_error(new Error('read failed'));
-  t.is(feedback.textContent, 'read failed');
+  assert.equal(feedback.textContent, 'read failed');
   modal.closed = true;
   modal.handle_primary_action_error(new Error('late failure'));
-  t.is(feedback.textContent, 'read failed');
+  assert.equal(feedback.textContent, 'read failed');
 });
 
 test('TASK-15: an empty prepared picker is final rather than a loop of source-mode refreshes', (t) => {
   const { modal } = create_modal(t);
   modal.picker_open = true; modal.suggestions = [];
-  modal.run_suggest_action = () => t.fail('Repeated an empty source action');
-  t.deepEqual(modal.get_suggestions(), []);
+  modal.run_suggest_action = () => assert.fail('Repeated an empty source action');
+  assert.deepEqual(modal.get_suggestions(), []);
   modal.suggestions = [{ key: 'A' }]; modal.is_template_suggest_mode = false;
-  t.deepEqual(modal.get_suggestions(), [], 'all selected Context rows are legitimately empty');
+  assert.deepEqual(modal.get_suggestions(), [], 'all selected Context rows are legitimately empty');
 });
 
 test('TASK-16: typing during an asynchronous panel replacement preserves the latest text and cursor', async (t) => {
@@ -173,8 +174,8 @@ test('TASK-16: typing during an asynchronous panel replacement preserves the lat
   const pending = modal.render_request_panel();
   modal.set_user_message('Newest typed instructions');
   release(next); await pending;
-  t.is(input.value, 'Newest typed instructions'); t.true(input.focused);
-  t.is(input.selectionStart, 7); t.is(modal.get_resolved_user_message(), input.value);
+  assert.equal(input.value, 'Newest typed instructions'); assert.equal(input.focused, true);
+  assert.equal(input.selectionStart, 7); assert.equal(modal.get_resolved_user_message(), input.value);
   modal.request_panel_controller.abort();
 });
 
@@ -191,11 +192,11 @@ test('TASK-17: pending replacement cancellation never disables the mounted reque
   env.smart_components = { render_component: () => new Promise((resolve) => releases.push(resolve)) };
   const older = modal.render_request_panel(); const pending = modal.request_panel_controller;
   const newer = modal.render_request_panel();
-  t.true(pending.signal.aborted); t.false(mounted.signal.aborted);
+  assert.equal(pending.signal.aborted, true); assert.equal(mounted.signal.aborted, false);
   releases[0](element()); await older;
-  t.false(mounted.signal.aborted);
+  assert.equal(mounted.signal.aborted, false);
   releases[1](element()); await newer;
-  t.true(mounted.signal.aborted);
-  t.is(modal.mounted_request_panel_controller, modal.request_panel_controller);
+  assert.equal(mounted.signal.aborted, true);
+  assert.equal(modal.mounted_request_panel_controller, modal.request_panel_controller);
   modal.request_panel_controller.abort();
 });

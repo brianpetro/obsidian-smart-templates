@@ -1,8 +1,9 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import {clean_frontmatter} from './clean_frontmatter.js';
 
 // Basic test: removes only specified keys
-test('removes only specified keys from frontmatter', t => {
+test('removes only specified keys from frontmatter', () => {
 	const content = `---
 title: Note
 tags: []
@@ -19,11 +20,11 @@ content: Hello
 ---
 Body text here.
 `;
-	t.is(clean_frontmatter(content, keysToRemove), expected);
+	assert.equal(clean_frontmatter(content, keysToRemove), expected);
 });
 
 // Test: trims whitespace from string fields only if key is specified
-test('removes specified keys with whitespace', t => {
+test('removes specified keys with whitespace', () => {
 	const content = `---
 title:   My Note  
 description:    
@@ -38,7 +39,7 @@ category:   Work
 ---
 Some note body.
 `;
-	t.is(clean_frontmatter(content, keysToRemove), expected);
+	assert.equal(clean_frontmatter(content, keysToRemove), expected);
 });
 
 // Test: removes fields with only whitespace if specified
@@ -56,11 +57,11 @@ baz: keep
 ---
 Note body.
 `;
-	t.is(clean_frontmatter(content, keysToRemove), expected);
+	assert.equal(clean_frontmatter(content, keysToRemove), expected);
 });
 
 // Test: keeps falsy but valid values unless specified
-test('removes only specified falsy keys', t => {
+test('removes only specified falsy keys', () => {
 	const content = `---
 active: false
 count: 0
@@ -75,49 +76,49 @@ count: 0
 ---
 Body.
 `;
-	t.is(clean_frontmatter(content, keysToRemove), expected);
+	assert.equal(clean_frontmatter(content, keysToRemove), expected);
 });
 
 // Test: empty input
-test('returns input unchanged for empty input', t => {
-	t.is(clean_frontmatter('', ['foo', 'bar']), '');
+test('returns input unchanged for empty input', () => {
+	assert.equal(clean_frontmatter('', ['foo', 'bar']), '');
 });
 
-test('should remove --- from empty frontmatter', t => {
+test('should remove --- from empty frontmatter', () => {
   const content = `---\nfoo: bar\n---\ncontent`;
-  t.is(clean_frontmatter(content, ['foo']), 'content');
+  assert.equal(clean_frontmatter(content, ['foo']), 'content');
 });
 
 // Test: non-string input returns empty string
-test('handles non-string input gracefully', t => {
-	t.is(clean_frontmatter(null, ['foo']), '');
-	t.is(clean_frontmatter(undefined, ['foo']), '');
-	t.is(clean_frontmatter(42, ['foo']), '');
-	t.is(clean_frontmatter({}, ['foo']), '');
+test('handles non-string input gracefully', () => {
+	assert.equal(clean_frontmatter(null, ['foo']), '');
+	assert.equal(clean_frontmatter(undefined, ['foo']), '');
+	assert.equal(clean_frontmatter(42, ['foo']), '');
+	assert.equal(clean_frontmatter({}, ['foo']), '');
 });
 
-test('should return exact content if no frontmatter', t => {
+test('should return exact content if no frontmatter', () => {
 	const content = 'Just some text without frontmatter.';
-	t.is(clean_frontmatter(content, ['foo']), content);
+	assert.equal(clean_frontmatter(content, ['foo']), content);
 });
 
-test('P1-06: remove only owned fields while preserving complex YAML and CRLF bytes', (t) => {
+test('P1-06: remove only owned fields while preserving complex YAML and CRLF bytes', () => {
   const original = '---\r\n# retain\r\nsmart template: true\r\nidentifier: "001"\r\nconfig:\r\n  enabled: true\r\ndescription: |\r\n  first\r\n  second\r\nprompt: keep this\r\n---\r\n\r\n## Body\r\n';
-  t.is(clean_frontmatter(original, ['smart template']), original.replace('smart template: true\r\n', ''));
-  t.is(clean_frontmatter(original, ['absent']), original);
+  assert.equal(clean_frontmatter(original, ['smart template']), original.replace('smart template: true\r\n', ''));
+  assert.equal(clean_frontmatter(original, ['absent']), original);
 });
 
-test('P1-06: quoted top-level keys and indented continuations do not affect unrelated keys', (t) => {
+test('P1-06: quoted top-level keys and indented continuations do not affect unrelated keys', () => {
   const original = '---\n"smart template":\n  nested: value\nother:\n  smart template: true\n---\nBody\n';
-  t.is(clean_frontmatter(original, ['smart template']), '---\nother:\n  smart template: true\n---\nBody\n');
+  assert.equal(clean_frontmatter(original, ['smart template']), '---\nother:\n  smart template: true\n---\nBody\n');
 });
 
-test('P1-06: no frontmatter and unterminated frontmatter remain byte-identical', (t) => {
+test('P1-06: no frontmatter and unterminated frontmatter remain byte-identical', () => {
   for (const original of ['  text\n\n', '---\nsmart template: true\nBody']) {
-    t.is(clean_frontmatter(original, ['smart template']), original);
+    assert.equal(clean_frontmatter(original, ['smart template']), original);
   }
 });
 
-test('P1-06: removing an owned field also removes indentless mapping-list continuations', (t) => {
-  t.is(clean_frontmatter('---\nsmart template:\n- nested: value\n  enabled: true\nother: keep\n---\nBody\n', ['smart template']), '---\nother: keep\n---\nBody\n');
+test('P1-06: removing an owned field also removes indentless mapping-list continuations', () => {
+  assert.equal(clean_frontmatter('---\nsmart template:\n- nested: value\n  enabled: true\nother: keep\n---\nBody\n', ['smart template']), '---\nother: keep\n---\nBody\n');
 });

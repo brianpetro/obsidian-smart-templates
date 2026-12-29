@@ -21,8 +21,11 @@ export const action_scope = { type: 'collection', collection_key: 'smart_templat
 export const commands = {
   'browse-templates': {
     name: 'Browse templates',
+    icon: 'library',
     register_when({ plugin }) { return plugin.manifest.id === 'smart-templates'; },
-    params({ plugin }) { return { plugin }; },
+    params({ plugin, app }) {
+      return { plugin, scope_source_key: app.workspace?.getActiveFile?.()?.path ?? null };
+    },
     when({ scope }) { return Boolean(scope && !scope.unloaded); },
   },
 };

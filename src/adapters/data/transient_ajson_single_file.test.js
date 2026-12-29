@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,26 +19,26 @@ test('P2-08: subclass preserves parent factory and durable serialization byte-fo
   const { durable } = add_items(templates);
   const actual = templates.data_adapter;
   const parent = new AjsonSingleFileCollectionDataAdapter(templates);
-  t.true(actual instanceof TransientAjsonSingleFileCollectionDataAdapter);
-  t.true(actual.create_item_adapter(durable) instanceof TransientAjsonItemDataAdapter);
-  t.true(actual.create_item_adapter(durable) instanceof AjsonMultiFileItemDataAdapter);
-  t.is(actual.get_item_data_path(durable.key), parent.get_item_data_path(durable.key));
+  assert.equal(actual instanceof TransientAjsonSingleFileCollectionDataAdapter, true);
+  assert.equal(actual.create_item_adapter(durable) instanceof TransientAjsonItemDataAdapter, true);
+  assert.equal(actual.create_item_adapter(durable) instanceof AjsonMultiFileItemDataAdapter, true);
+  assert.equal(actual.get_item_data_path(durable.key), parent.get_item_data_path(durable.key));
   const expected = parent.get_item_ajson(durable);
   await actual.save_item(durable.key);
-  t.is(files.get(actual.get_item_data_path()), '\n' + expected);
+  assert.equal(files.get(actual.get_item_data_path()), '\n' + expected);
 });
 
 test('P2-09/10/12: real Collection ordinary and force-save batches persist only durable records', async (t) => {
   const { templates, files, writes } = create_env(t);
   const { candidate } = add_items(templates);
   await templates.process_save_queue();
-  t.is(writes.length, 1);
-  t.false(candidate._queue_save);
+  assert.equal(writes.length, 1);
+  assert.equal(candidate._queue_save, false);
   await templates.process_save_queue({ force: true });
-  t.is(writes.length, 2);
+  assert.equal(writes.length, 2);
   const text = files.get(templates.data_adapter.get_item_data_path());
-  t.false(text.includes('candidate:A'));
-  t.true(text.includes('smart_templates:durable'));
+  assert.equal(text.includes('candidate:A'), false);
+  assert.equal(text.includes('smart_templates:durable'), true);
 });
 
 test('P2-11: deleted transient records write no tombstone through factory or batch paths', async (t) => {
@@ -49,13 +50,13 @@ test('P2-11: deleted transient records write no tombstone through factory or bat
   await templates.data_adapter.create_item_adapter(candidate).save();
   candidate._queue_save = true;
   await templates.process_save_queue({ force: true });
-  t.deepEqual(writes, []);
-  t.falsy(templates.get(candidate.key));
+  assert.deepEqual(writes, []);
+  assert.ok(!(templates.get(candidate.key)));
 });
 
 test('P2-08/13: actual disk save, durable deletion, reload and compaction use inherited implementation', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'templates-p2-'));
-  t.teardown(() => fs.rm(root, { recursive: true, force: true }));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
   const resolve = (name) => path.join(root, name);
   const data_fs = {
     sep: '/',
@@ -79,19 +80,19 @@ test('P2-08/13: actual disk save, durable deletion, reload and compaction use in
   await templates.process_save_queue();
   const file_path = templates.data_adapter.get_item_data_path();
   const before = await data_fs.read(file_path);
-  t.true(before.includes('"smart_templates:removed": null,'));
-  t.false(before.includes('candidate:A'));
+  assert.equal(before.includes('"smart_templates:removed": null,'), true);
+  assert.equal(before.includes('candidate:A'), false);
 
   const loaded = create_env(t, { data_fs }).templates;
   await loaded.data_adapter.process_load_queue();
-  t.is(loaded.get('durable').data.content, '## Revised');
-  t.falsy(loaded.get('removed'));
-  t.falsy(loaded.get('candidate:A'));
+  assert.equal(loaded.get('durable').data.content, '## Revised');
+  assert.ok(!(loaded.get('removed')));
+  assert.ok(!(loaded.get('candidate:A')));
   const compacted = await data_fs.read(file_path);
-  t.is(compacted.split('\n').filter(Boolean).length, 1);
-  t.false(compacted.includes(': null'));
+  assert.equal(compacted.split('\n').filter(Boolean).length, 1);
+  assert.equal(compacted.includes(': null'), false);
   await loaded.data_adapter.process_load_queue();
-  t.is(await data_fs.read(file_path), compacted);
+  assert.equal(await data_fs.read(file_path), compacted);
 });
 
 test('P2: item previously transient can use inherited persistence when data becomes durable', async (t) => {
@@ -99,15 +100,15 @@ test('P2: item previously transient can use inherited persistence when data beco
   const { candidate, durable } = add_items(templates);
   durable._queue_save = false;
   await templates.process_save_queue();
-  t.is(files.size, 0);
+  assert.equal(files.size, 0);
   // Storage transition fixture only: no template_confirm action is implemented in P2.
   candidate.data.transient = false;
   candidate.data.provider_key = null;
   candidate.queue_save();
   await templates.process_save_queue();
   const text = files.get(templates.data_adapter.get_item_data_path());
-  t.true(text.includes('candidate:A'));
+  assert.equal(text.includes('candidate:A'), true);
   const loaded = create_env(t).templates;
   loaded.data_adapter.parse_single_file_ajson(text);
-  t.is(loaded.get('candidate:A').data.transient, false);
+  assert.equal(loaded.get('candidate:A').data.transient, false);
 });

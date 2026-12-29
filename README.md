@@ -31,16 +31,14 @@
 > Core and Pro both build context-aware prompts and end at **Copy prompt** in current Smart Templates 2.3; paste the reviewed prompt into the AI tool you choose.
 
 > [!SUCCESS] What success looks like
-> You stop rebuilding prompts from scratch. Your best note structures become reusable AI workflows. The template and the context travel together, so outputs are more consistent and easier to trust.
+> You stop rebuilding prompts from scratch. Your best note structures become reusable AI workflows. The template and the context travel together.
 
 > [!FAILURE] The Cost of Doing Nothing
 > Keep hand-assembling the same prompt scaffolding over and over. Lose flow. Get outputs that drift from your format. Let your best templates stay trapped inside notes instead of becoming reusable workflows.
 
 ## Quick start flows
 
-1. **Copy a prompt from the current note** - Open Smart Templates and use the active note as context.
-2. **Start from a selection** - Highlight text first to use only the section you care about.
-3. **Reuse the templates you already trust** - Choose one or more templates and copy the final prompt into any AI chat.
+Follow [Getting started](#getting-started) to copy a prompt from the current note or a selected passage using your existing templates.
 
 ## Getting started
 
@@ -58,8 +56,7 @@
 
 ## Works with your existing templates
 
-Smart Templates does not ask you to replace the template system you already like.
-It helps you reuse those templates with AI.
+Reuse your existing templates with AI.
 
 Templates can be discovered from:
 
@@ -78,11 +75,7 @@ Built-in defaults are also available:
 
 ## Context first, not template first
 
-Most template workflows start with a template.
-Smart Templates starts with the work in front of you.
-
-Open it from the note you are writing, or from a selection inside that note.
-Then refine the context, choose the template, and copy the final prompt.
+For a reusable source selection, build it with [Smart Context](https://smartconnections.app/docs/context/) and open it in Smart Templates.
 
 ![templates-context-copy-menu-core-crop-highlighted-desktop-2026-07-27](images/templates-context-copy-menu-core-crop-highlighted-desktop-2026-07-27.png)
 
@@ -108,12 +101,9 @@ Smart Templates can merge multiple templates in the order you select them, so on
 
 **Pro**
 
-- Generate inside Obsidian
-- Review streamed output
-- Copy, insert, or create a note
-- Choose the generate model in Smart Templates settings
+- Build and copy the prepared prompt through the same **Copy prompt** workflow
 
-![templates-copy-prompt-completed-notice-pro-crop-highlighted-desktop-2026-07-30](images/templates-copy-prompt-completed-notice-pro-crop-highlighted-desktop-2026-07-30.png)
+![[templates-copy-prompt-completed-notice-pro-crop-highlighted-desktop-2026-07-30.png]]
 
 ## Private by Design
 
@@ -130,7 +120,7 @@ Smart Templates is part of the Smart Plugins ecosystem: local-first, user-aligne
 ## FAQ
 
 <details><summary><span style="--font-weight: var(--h3-weight); font-variant: var(--h3-variant); letter-spacing: var(--h3-letter-spacing); line-height: var(--h3-line-height); font-size: var(--h3-size); color: var(--h3-color); font-weight: var(--font-weight); font-style: var(--h3-style); font-family: var(--h3-font); cursor: pointer;">Do I need an API key?</span></summary>
-No for Core. Core builds and copies prompts so you can use any chat interface you already prefer. Pro adds in-Obsidian generation.
+Smart Templates 2.3 builds and copies prompts in both Core and Pro without a Templates model or API key. The AI tool where you paste the prompt has its own account and model requirements.
 </details><br>
 
 <details><summary><span style="--font-weight: var(--h3-weight); font-variant: var(--h3-variant); letter-spacing: var(--h3-letter-spacing); line-height: var(--h3-line-height); font-size: var(--h3-size); color: var(--h3-color); font-weight: var(--font-weight); font-style: var(--h3-style); font-family: var(--h3-font); cursor: pointer;">Does this replace Obsidian Templates?</span></summary>
@@ -138,7 +128,7 @@ No. Obsidian Templates inserts predefined content into notes. Smart Templates he
 </details><br>
 
 <details><summary><span style="--font-weight: var(--h3-weight); font-variant: var(--h3-variant); letter-spacing: var(--h3-letter-spacing); line-height: var(--h3-line-height); font-size: var(--h3-size); color: var(--h3-color); font-weight: var(--font-weight); font-style: var(--h3-style); font-family: var(--h3-font); cursor: pointer;">Can I generate inside Obsidian?</span></summary>
-Yes, in Pro. Core is intentionally focused on prompt building and prompt copy.
+Current Smart Templates 2.3 ends at **Copy prompt** in both Core and Pro. Paste the reviewed prompt into Smart Chat or another AI tool, then review the output there. In-Templates generation describes the retired v1 workflow.
 </details><br>
 
 ## More Smart Plugins

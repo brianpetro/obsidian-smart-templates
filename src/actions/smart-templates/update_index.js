@@ -8,6 +8,7 @@ export const action_scope = { type: 'collection', collection_key: 'smart_templat
 export const commands = {
   'update-template-index': {
     name: 'Update template index',
+    icon: 'refresh-cw',
     register_when({ plugin }) { return plugin.manifest.id === 'smart-templates'; },
     params({ app }) { return { scope_source_key: app.workspace?.getActiveFile?.()?.path ?? null }; },
     when({ scope }) { return Boolean(scope && !scope.unloaded); },

@@ -31,12 +31,16 @@ export class SmartTemplate extends CollectionItem {
     ;
   }
 
-  async read() {
+  /** Preserve permissive reads by default; request assembly opts into errors. */
+  async read(params = {}) {
     if (this.data.content) return this.data.content;
-    return await this.source?.read() || null;
+    return await this.source?.read(params) || null;
   }
 
-  async get_template() {
+  async get_template(params = {}) {
+    if (params.throw_on_error && this.source?.deleted) {
+      throw new Error(`Template source is deleted: ${this.data.source_key}`);
+    }
     if (!this.source && !this.data.content) {
       console.warn(`SmartTemplate: Source item not found for key: ${this.data.source_key}`);
       return null;
@@ -44,8 +48,9 @@ export class SmartTemplate extends CollectionItem {
 
     let content;
     try {
-      content = await this.read();
+      content = await this.read(params);
     } catch (error) {
+      if (params.throw_on_error) throw error;
       console.warn(`SmartTemplate: Error reading template source item: ${this.data.source_key}`, error);
       return null;
     }

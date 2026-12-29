@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { context_suggest_templates } from './templates.js';
 import { create_env } from '../../test_support/templates.js';
 
@@ -15,7 +16,7 @@ test('P2-17: suggestions consume catalog visibility and redispatch through the c
   };
   const ctx = { env, actions: { context_suggest_templates: () => { redispatched += 1; return ['overridden']; } } };
   const rows = context_suggest_templates.call(ctx, { modal });
-  t.is(rows.length, 5);
-  t.deepEqual(rows[0].select_action(), ['overridden']);
-  t.is(redispatched, 1);
+  assert.equal(rows.length, 5);
+  assert.deepEqual(rows[0].select_action(), ['overridden']);
+  assert.equal(redispatched, 1);
 });

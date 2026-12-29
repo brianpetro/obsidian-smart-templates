@@ -32,8 +32,18 @@ export async function template_build_prompt(params = {}) {
   ;
 
   // Resolve the complete identity set before any read can change execution state.
+  const assert_selection_current = () => {
+    for (const item of template_items) {
+      if (item.deleted || (this.env?.smart_templates && this.env.smart_templates.get(item.key) !== item)) {
+        throw new Error(`Selected template changed or became unavailable: ${item.key}. Select it again or remove it from this request.`);
+      }
+    }
+  };
   const context_text = await ctx.get_text();
-  const template_text = await get_merged_template_text(template_items);
+  assert_selection_current();
+  const template_text = await get_merged_template_text(template_items, { strict: true });
+  // A later read may yield while an earlier selected item is removed/replaced.
+  assert_selection_current();
   const needs_vault_tags = template_text.includes('{{vault_tags}}')
     || user_message.includes('{{vault_tags}}');
   return build_prompt_text({

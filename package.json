@@ -7,8 +7,11 @@
   "type": "module",
   "scripts": {
     "build": "node esbuild.js",
+    "test:request-integrity": "node --test tests/request_integrity.test.mjs tests/request_workflow.test.mjs",
+    "test:request-ux": "node --test tests/request_integrity.test.mjs tests/request_workflow.test.mjs tests/request_ux.test.mjs",
     "build-dev": "node --env-file=.env esbuild.js",
-    "release": "node release.js"
+    "release": "node release.js",
+    "test": "node --import ./src/test_support/host.js --test \"src/**/*.test.js\" \"tests/*.test.mjs\""
   },
   "dependencies": {
     "obsidian": "latest",
@@ -17,7 +20,6 @@
     "smart-contexts": "file:../jsbrains/smart-contexts"
   },
   "devDependencies": {
-    "ava": "^6.2.0",
     "esbuild": "^0.25.9",
     "smart-sources": "file:../jsbrains/smart-sources"
   },

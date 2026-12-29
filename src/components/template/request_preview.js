@@ -8,7 +8,7 @@ export function build_html() {
       <button type="button" data-preview-action="refresh">Refresh preview</button>
       <button type="button" data-preview-action="hide">Hide preview</button>
     </div>
-    <p class="st-template-request-preview__status" role="status"></p>
+    <p class="st-template-request-preview__status" role="status" tabindex="-1" aria-atomic="true"></p>
     <pre tabindex="0" aria-label="Assembled request snapshot"></pre>
   </section>`;
 }
@@ -29,16 +29,20 @@ export function post_process(modal, container, params = {}) {
     if (disposed) return;
     container.hidden = !modal.preview_open;
     modal.modalEl?.classList?.toggle?.('st-template-context-modal--preview', Boolean(modal.preview_open));
-    content.textContent = modal.preview_text || '';
+    const text = modal.preview_text || '';
+    if (content.textContent !== text) content.textContent = text;
+    container.dataset.state = modal.preview_status || 'empty';
     const message = {
       empty: 'Build a preview to inspect this request.',
       loading: 'Building request preview...',
-      ready: 'Read snapshot. Copy prompt rebuilds the current request independently.',
-      stale: 'This preview is outdated. Refresh it to inspect the current request.',
+      ready: 'Preview is a snapshot. Copy prompt reads your latest inputs again.',
+      stale: 'Inputs changed. Refresh this preview before reviewing it; Copy prompt will use the latest inputs.',
       error: `Preview failed: ${modal.preview_error || 'Unknown error'}`,
     };
     status.textContent = message[modal.preview_status || 'empty'];
-    refresh.disabled = modal.preview_status === 'loading';
+    refresh.disabled = modal.preview_status === 'loading' || Boolean(modal.copy_pending);
+    content.setAttribute('aria-busy', String(modal.preview_status === 'loading'));
+    modal.request_controls_refresh?.();
   };
   const on_click = async (event) => {
     const button = event.target.closest('[data-preview-action]');
@@ -46,6 +50,7 @@ export function post_process(modal, container, params = {}) {
     event.preventDefault(); event.stopPropagation();
     if (button.dataset.previewAction === 'hide') {
       modal.preview_open = false; update();
+      modal.request_panel_el?.querySelector('[data-template-action="preview-request"]')?.focus();
     } else await modal.build_request_preview();
   };
   modal.preview_refresh = update;

@@ -16,17 +16,26 @@ export function template_open_context(params = {}) {
 
 export const display_name = 'Open template context';
 
+// Capture the editor before a first invocation waits for the environment.
+function get_context_params({ plugin, checking }) {
+  if (checking || !plugin.get_default_context_items) return { plugin };
+  return {
+    plugin,
+    context_items: plugin.get_default_context_items(),
+    scope_source_key: plugin.get_active_file()?.path ?? null,
+  };
+}
+
 export const commands = {
   'open-template-context': {
     name: 'Open template context',
+    icon: 'file-plus',
 
     register_when({ plugin }) {
       return plugin.manifest.id === 'smart-templates';
     },
 
-    params({ plugin }) {
-      return { plugin };
-    },
+    params: get_context_params,
 
     get_scope({ env }) {
       return env;
@@ -47,9 +56,7 @@ export const ribbon_icons = {
       return plugin.manifest.id === 'smart-templates';
     },
 
-    params({ plugin }) {
-      return { plugin };
-    },
+    params: get_context_params,
 
     get_scope({ env }) {
       return env;
@@ -61,6 +68,24 @@ export const ribbon_icons = {
 // A physical item menu may compose this Environment-scoped request placement
 // with template:action_menu. The selected item never becomes this action's scope.
 export const menus = {
+  'obsidian:file-menu': {
+    title: display_name,
+    icon: 'file-plus',
+    event_source: 'smart_templates.file_menu',
+    params({ plugin, native }) {
+      return { plugin, source_key: native.file?.path, ignore_selection: true };
+    },
+    when({ native }) {
+      return native.file?.extension === 'md' || native.file?.extension === 'txt';
+    },
+    on_error(error, { env }) {
+      env.events.emit('templates:open_failed', {
+        level: 'error',
+        message: 'Unable to open template context.',
+        details: error.message,
+      });
+    },
+  },
   'templates:request_menu': {
     title: 'Use template', icon: 'file-plus', order: 10,
     when({ scope, params }) {

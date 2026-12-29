@@ -1,5 +1,14 @@
-.st-template-request-preview { margin-top: var(--size-4-2); padding: var(--size-4-3); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); min-height: 0; }
+.st-template-request-preview { padding: var(--size-4-3, 12px); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m, 8px); min-height: 0; background: var(--background-secondary); }
 .st-template-request-preview[hidden] { display: none; }
-.st-template-request-preview__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); }
-.st-template-request-preview__status { color: var(--text-muted); font-size: var(--font-ui-small); }
-.st-template-request-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28vh; overflow: auto; user-select: text; }
+.st-template-request-preview__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2, 8px); }
+.st-template-request-preview__toolbar strong { flex: 1 1 140px; }
+.st-template-request-preview__status { color: var(--text-muted); font-size: var(--font-ui-small); margin: 10px 0; line-height: 1.5; overflow-wrap: anywhere; }
+.st-template-request-preview[data-state="stale"] .st-template-request-preview__status { color: var(--text-warning); font-weight: var(--font-semibold, 600); }
+.st-template-request-preview[data-state="error"] .st-template-request-preview__status { color: var(--text-error); }
+.st-template-request-preview[data-state="error"] pre:empty { display: none; }
+.st-template-request-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 34vh; overflow: auto; user-select: text; margin: 0; padding: 12px; border-radius: var(--radius-s, 4px); background: var(--background-primary); font-size: var(--font-ui-small); line-height: 1.6; }
+.st-template-request-preview pre:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
+@media (max-width: 540px) {
+  .st-template-request-preview__toolbar strong { flex-basis: 100%; }
+  .st-template-request-preview__toolbar button { flex: 1 1 auto; }
+}

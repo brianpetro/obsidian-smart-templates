@@ -80,6 +80,7 @@ export function get_selected_template_items(
  * @param {Array<import('../items/smart_template.js').SmartTemplate>} template_items
  * @param {object} [params={}]
  * @param {string} [params.separator='\n\n']
+ * @param {boolean} [params.strict=false] Reject empty, deleted or unreadable selections.
  * @returns {Promise<string>}
  */
 export async function get_merged_template_text(template_items, params = {}) {
@@ -90,13 +91,21 @@ export async function get_merged_template_text(template_items, params = {}) {
 
   const template_segments = [];
   for (const template_item of Array.isArray(template_items) ? template_items : []) {
-    const template_text = await template_item?.get_template?.();
-    const normalized_text = typeof template_text === 'string'
-      ? template_text.trim()
-      : ''
-    ;
-    if (!normalized_text) continue;
-    template_segments.push(normalized_text);
+    let template_text;
+    try {
+      if (params.strict && template_item?.deleted) throw new Error('Template was deleted.');
+      template_text = params.strict
+        ? await template_item?.get_template?.({ throw_on_error: true })
+        : await template_item?.get_template?.();
+    } catch (error) {
+      if (!params.strict) throw error;
+      throw new Error(`Could not read selected template: ${template_item?.key}. Restore it or remove it from this request.`, { cause: error });
+    }
+    const normalized_text = typeof template_text === 'string' ? template_text.trim() : '';
+    if (params.strict && (!normalized_text || template_item?.deleted)) {
+      throw new Error(`Selected template is empty or unavailable: ${template_item?.key}. Restore its content or remove it from this request.`);
+    }
+    if (normalized_text) template_segments.push(normalized_text);
   }
 
   return template_segments.join(separator);

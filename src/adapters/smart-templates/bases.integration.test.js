@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartBlock } from 'smart-blocks/smart_block.js';
 import { BasesBlockContentAdapter, get_bases_view_links } from 'obsidian-smart-env-pro/src/adapters/smart-blocks/bases.js';
 import { create_base_env } from '../../test_support/bases.js';
@@ -24,7 +25,7 @@ test('P3-11/13/20: actual SmartBlock/Base adapter returns 225 rows and owns cont
   env.obsidian_app = {
     cli: { handlers: new Map([['base:query', { handler: async (query) => {
       queries.push(query);
-      t.true(temps.get(query.file).includes('file("Projects/A.md").name'));
+      assert.equal(temps.get(query.file).includes('file("Projects/A.md").name'), true);
       return rows;
     } }]]) },
     vault: {
@@ -33,13 +34,13 @@ test('P3-11/13/20: actual SmartBlock/Base adapter returns 225 rows and owns cont
     },
   };
   const state = await templates.prepare_templates({ scope_source_key: 'Projects/A.md' });
-  t.is(state.status, 'ready');
-  t.is(state.visible_keys.length, 225);
-  t.is(queries.length, 1); t.is(queries[0].format, 'json');
-  t.is(deleted, 1); t.is(temps.size, 0);
-  t.is(templates._removed_source_paths.size, 0, 'temporary files schedule no catalog cleanup');
-  t.is(get_bases_view_links(rows).length, 200, 'using this helper would truncate the index');
-  t.deepEqual(base.data.last_read, { hash: 'canonical' });
+  assert.equal(state.status, 'ready');
+  assert.equal(state.visible_keys.length, 225);
+  assert.equal(queries.length, 1); assert.equal(queries[0].format, 'json');
+  assert.equal(deleted, 1); assert.equal(temps.size, 0);
+  assert.equal(templates._removed_source_paths.size, 0, 'temporary files schedule no catalog cleanup');
+  assert.equal(get_bases_view_links(rows).length, 200, 'using this helper would truncate the index');
+  assert.deepEqual(base.data.last_read, { hash: 'canonical' });
 });
 
 test('P3 storage: Base-discovered records persist, but scope membership disappears on reload', async (t) => {
@@ -48,14 +49,14 @@ test('P3 storage: Base-discovered records persist, but scope membership disappea
   await templates.prepare_templates({ scope_source_key: 'Projects/A.md' });
   await templates.process_save_queue({ force: true });
   const text = files.get(templates.data_adapter.get_item_data_path());
-  t.true(text.includes('smart_templates:A.md'));
-  t.false(text.includes('Projects/A.md'));
-  t.false(text.includes('Catalog.base'));
-  t.false(text.includes('visible_keys'));
+  assert.equal(text.includes('smart_templates:A.md'), true);
+  assert.equal(text.includes('Projects/A.md'), false);
+  assert.equal(text.includes('Catalog.base'), false);
+  assert.equal(text.includes('visible_keys'), false);
   const restored = create_base_env(t, { data_fs: env.data_fs });
   restored.add_source('A.md'); restored.add_base();
   await restored.templates.data_adapter.process_load_queue();
-  t.truthy(restored.templates.get('A.md'));
-  t.false(restored.templates.get_visible_templates({ scope_source_key: 'Projects/A.md' }).some((item) => item.key === 'A.md'));
-  t.is(restored.templates.get_discovery_state({ scope_source_key: 'Projects/A.md' }).status, 'unprepared');
+  assert.ok(restored.templates.get('A.md'));
+  assert.equal(restored.templates.get_visible_templates({ scope_source_key: 'Projects/A.md' }).some((item) => item.key === 'A.md'), false);
+  assert.equal(restored.templates.get_discovery_state({ scope_source_key: 'Projects/A.md' }).status, 'unprepared');
 });
